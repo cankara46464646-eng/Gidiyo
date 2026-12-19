@@ -1,0 +1,12 @@
+<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Harita testi</title>
+<style>body{margin:0;font:14px system-ui}#m{height:70vh}#s{padding:10px;white-space:pre-wrap}</style></head><body><div id="m"></div><div id="s">Yükleniyor…</div>
+<script>
+const K='AIzaSyCFlhrnvqqbBhglnf8LQ11Ra5KQCUBs--4', s=document.getElementById('s'); const yaz=t=>s.textContent+='\n'+t;
+window.gm_authFailure=()=>yaz('HARITA: anahtar reddedildi (gm_authFailure)');
+window.hazir=async()=>{
+  try{const {Map}=await google.maps.importLibrary('maps');new Map(document.getElementById('m'),{center:{lat:37.5753,lng:36.9228},zoom:15,disableDefaultUI:true});yaz('HARITA: yüklendi');}catch(e){yaz('HARITA HATA: '+e.message)}
+  try{const {AutocompleteSuggestion}=await google.maps.importLibrary('places');const r=await AutocompleteSuggestion.fetchAutocompleteSuggestions({input:'Piazza AVM',includedRegionCodes:['tr'],locationBias:{center:{lat:37.5753,lng:36.9228},radius:20000}});yaz('PLACES: '+r.suggestions.slice(0,2).map(x=>x.placePrediction?.text?.text).join(' | '));}catch(e){yaz('PLACES HATA: '+e.message)}
+  try{const r=await fetch('https://routes.googleapis.com/directions/v2:computeRoutes',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':K,'X-Goog-FieldMask':'routes.distanceMeters,routes.duration'},body:JSON.stringify({origin:{location:{latLng:{latitude:37.5753,longitude:36.9228}}},destination:{location:{latLng:{latitude:37.5636,longitude:36.9176}}},travelMode:'DRIVE'})});const j=await r.json();yaz('ROUTES: '+r.status+' '+JSON.stringify(j).slice(0,160));}catch(e){yaz('ROUTES HATA: '+e.message)}
+  try{const {Geocoder}=await google.maps.importLibrary('geocoding');const r=await new Geocoder().geocode({location:{lat:37.5753,lng:36.9228}});yaz('GEOCODE: '+r.results[0]?.formatted_address);}catch(e){yaz('GEOCODE HATA: '+e.message)}
+};
+</script><script async src="https://maps.googleapis.com/maps/api/js?key=AIzaSyCFlhrnvqqbBhglnf8LQ11Ra5KQCUBs--4&v=weekly&language=tr&region=TR&loading=async&callback=hazir"></script></body></html>
