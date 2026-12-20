@@ -69,7 +69,11 @@ function haritaKapat() { harita = null; izleKonum?.(); izleKonum = null; }
 async function kabukKur() {
   kok.innerHTML = `<div class="map" id="map"></div><div class="top" id="top"></div>
     <button class="fab" id="bul" aria-label="Konumuma git">${ic('current-location')}</button>
-    <div class="sheet" id="sheet"></div>${api.deneme ? `<button class="deneme" data-dn-sec type="button">Deneme modu${ic('arrows-exchange')}</button>` : ''}`;
+    <div class="sheet" id="sheet"></div>
+    <nav class="sekmeler s4" id="sekmeler" aria-label="Ana menü">
+      ${[['ana', 'steering-wheel', 'Sürüş'], ['kazanc', 'chart-bar', 'Kazanç'], ['paket', 'ticket', 'Paket'], ['hesap', 'user-circle', 'Hesap']].map(([k, i, ad]) => `<button data-sekme="${k}"${k === 'ana' ? ' class="on" aria-current="page"' : ''}>${ic(i)}<span>${ad}</span></button>`).join('')}
+    </nav>${api.deneme ? `<button class="deneme" data-dn-sec type="button">Deneme modu${ic('arrows-exchange')}</button>` : ''}`;
+  $$('[data-sekme]').forEach(b => b.onclick = () => sekmeSec(b.dataset.sekme));
   const s = D.cfg.sehirler.find(x => x.id === D.dr.sehir) || D.cfg.sehirler[0];
   harita = await haritaOlustur($('#map'), { merkez: { lat: s.lat, lng: s.lng }, zoom: 14 });
   $('#bul').onclick = () => odakla();
@@ -222,11 +226,8 @@ function guncelleEta() {
 function ust() {
   const t = $('#top');
   if (!t) return;
-  const d = D.dr || {};
   const bugun = bugunku().reduce((s, x) => s + (x.teklif || 0), 0);
-  t.innerHTML = `<button class="yuv" id="menu" aria-label="Menü"><span class="yuv-av">${esc(ini(`${d.ad || ''} ${d.soyad || ''}`))}</span></button>
-    <button class="kazanc-p" id="kz">${ic('wallet')}<span><small>Bugün</small><b>${TL(bugun)}</b></span></button>`;
-  $('#menu').onclick = menuAc;
+  t.innerHTML = `<span></span><button class="kazanc-p" id="kz">${ic('wallet')}<span><small>Bugün</small><b>${TL(bugun)}</b></span></button>`;
   $('#kz').onclick = kazancAc;
 }
 
@@ -314,6 +315,10 @@ function ciz() {
   const kaydir = sh.dataset.k === anahtar ? sh.scrollTop : 0;
   sh.dataset.k = anahtar;
   sh.innerHTML = D.aktif ? aktifGorunum() : D.puanla ? yolcuPuanGorunum() : taleplerGorunum();
+  const sekmeVar = !D.aktif && !D.puanla;
+  kok.classList.toggle('sekmeli', sekmeVar);
+  $('#sekmeler').hidden = !sekmeVar;
+  if (!sekmeVar && D.sekme && D.sekme !== 'ana') sekmeSec('ana');
   sh.className = 'sheet' + (D.aktif?.durum === 'geldi' || D.teslimModu ? ' uzun' : '');
   sh.scrollTop = kaydir;
   $('#bul').style.bottom = `${sh.offsetHeight + 12}px`;
@@ -392,30 +397,42 @@ async function tus(x) {
 
 /* ---------- tam sayfalar: menü, kazanç, paket, hesap ---------- */
 const sayfalar = {};
-function sayfa(ad, baslik, ciz_) {
+// sekme sayfaları (Kazanç, Paket, Hesap) alt çubuğun altında, geri tuşsuz açılır; diğerleri üstte, geri tuşlu
+const sekmeAcik = () => !D.aktif && !D.puanla && !!$('#sekmeler');
+function sayfa(ad, baslik, ciz_, sekme = false) {
   sayfalar[ad]?.e.remove();
   const e = document.createElement('div');
-  e.className = 'full sayfa';
-  e.innerHTML = `<div class="hd"><button class="back" aria-label="Geri">${ic('chevron-left')}</button>${baslik ? `<div class="h m0">${baslik}</div>` : ''}</div><div class="ic-alan"></div>`;
-  kok.appendChild(e);
+  e.className = 'full sayfa' + (sekme ? ' sekme-sayfa' : '');
+  e.innerHTML = sekme ? `<div class="hd sekme-hd"><div class="h m0">${baslik}</div></div><div class="ic-alan"></div>` : `<div class="hd"><button class="back" aria-label="Geri">${ic('chevron-left')}</button>${baslik ? `<div class="h m0">${baslik}</div>` : ''}</div><div class="ic-alan"></div>`;
+  if (sekme) kok.insertBefore(e, $('#sekmeler')); else kok.appendChild(e);
   const alan = e.querySelector('.ic-alan');
   const yenile = () => {
     if (!e.isConnected) return;
     if (alan.contains(document.activeElement) && document.activeElement.matches('input,textarea')) return; // yazarken silinmesin
     alan.innerHTML = ciz_(); sayfaOlaylari(alan, ad);
   };
-  sayfalar[ad] = { e, yenile };
-  e.querySelector('.back').onclick = () => { e.remove(); delete sayfalar[ad]; };
+  sayfalar[ad] = { e, yenile, sekme };
+  e.querySelector('.back')?.addEventListener('click', () => { e.remove(); delete sayfalar[ad]; });
   yenile();
   return e;
+}
+function sekmeSec(k) {
+  if (k !== 'ana' && !sekmeAcik()) k = 'ana';
+  for (const [ad, x] of Object.entries(sayfalar)) if (x.sekme) { x.e.remove(); delete sayfalar[ad]; }
+  D.sekme = k;
+  $$('[data-sekme]').forEach(b => { const on = b.dataset.sekme === k; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  if (k === 'kazanc') kazancAc(true);
+  else if (k === 'paket') paketAc(true);
+  else if (k === 'hesap') menuAc(true);
 }
 function sayfaYenile(ad) {
   if (ad) sayfalar[ad]?.yenile();
   else Object.values(sayfalar).forEach(s => s.yenile());
 }
 const davetParam = () => { try { return (new URLSearchParams(location.search).get('davet') || '').toUpperCase().slice(0, 8); } catch { return ''; } };
-function menuAc() {
-  sayfa('menu', '', () => {
+function menuAc(sekme) {
+  if (sekme !== true && sekmeAcik()) return sekmeSec('hesap');
+  sayfa('menu', sekme === true ? 'Hesap' : '', () => {
     const d = D.dr, a = d.arac || {};
     const puan = puanOrt(d), top = d.yolculukSayisi || 0, birak = d.iptalSayisi || 0;
     const tamamlama = top + birak ? Math.round((top / (top + birak)) * 100) : 100;
@@ -424,20 +441,19 @@ function menuAc() {
       <div class="lbl">Performansın</div>
       <div class="gostergeler">${halka(puan / 5, f1(puan), 'Sürücü puanı')}${halka(tamamlama / 100, `%${tamamlama}`, 'Tamamlama')}<div class="gosterge"><div class="sayi"><b>${top}</b></div><span>Yolculuk</span></div></div>
       <div class="menu-iz">
-        <button data-m="kazanc">${ic('chart-bar')}<span>Kazançlarım</span></button>
-        <button data-m="paket">${ic('ticket')}<span>Paketim</span></button>
         <button data-m="hesap">${ic('car')}<span>Hesap ve araç</span></button>
+        ${D.cfg.destek?.tel ? `<a href="tel:${esc(D.cfg.destek.tel)}">${ic('headset')}<span>Destek</span></a>` : ''}
       </div>
       ${D.cfg.davet?.acik ? `<button class="dv-bant" data-m="davet"><span class="dv-bant-i">${ic('gift')}</span><span class="grow"><b>Sürücü arkadaşını davet et</b><small>O ${D.cfg.davet.yeniGun} gün, sen ${D.cfg.davet.davetciGun} gün ücretsiz çalış</small></span>${ic('chevron-right')}</button>` : ''}
       <div class="liste-k">
-        ${D.cfg.destek?.tel ? `<a class="row" href="tel:${esc(D.cfg.destek.tel)}"><span class="ic">${ic('headset')}</span><span class="grow t1">Sürücü destek hattı</span>${ic('chevron-right')}</a>` : ''}
         <a class="row" href="${YASAL_URL}" target="_blank" rel="noopener"><span class="ic">${ic('file-text')}</span><span class="grow t1">Sözleşmeler ve gizlilik</span>${ic('external-link')}</a>
         <button class="row" data-m="cikis"><span class="ic">${ic('logout')}</span><span class="grow t1">Çıkış yap</span></button>
         ${api.deneme ? `<button class="row" data-m="sifirla"><span class="ic">${ic('refresh')}</span><span class="grow t1">Deneme verisini sıfırla</span></button>` : ''}
       </div>`;
-  });
+  }, sekme === true);
 }
-function kazancAc() {
+function kazancAc(sekme) {
+  if (sekme !== true && sekmeAcik()) return sekmeSec('kazanc');
   sayfa('kazanc', 'Kazançlarım', () => {
     const gunler = [];
     for (let i = 6; i >= 0; i--) {
@@ -453,9 +469,10 @@ function kazancAc() {
       <div class="two"><div class="card"><div class="t3">Son 7 gün</div><div class="price">${TL(hafta)}</div><div class="t3">${haftaSayi} yolculuk</div></div><div class="card"><div class="t3">Toplam kazanç</div><div class="price">${TL(D.dr.toplamKazanc || 0)}</div><div class="t3">${D.dr.yolculukSayisi || 0} yolculuk</div></div></div>
       <div class="lbl">Son yolculukların</div>
       ${D.kazanc.length ? D.kazanc.map(x => `<div class="row statik"><span class="ic">${ic(x.tip === 'kurye' ? 'package' : x.odeme === 'nakit' ? 'cash' : 'building-bank')}</span><span class="grow"><span class="t1 tek">${esc(x.varis.adres)}</span><span class="t3">${esc(tarihSaat(x.bitis))} · ${odemeAdi(x.odeme)}${x.puan ? ` · ${x.puan}★` : ''}</span></span><span class="t1">${TL(x.teklif)}</span></div>`).join('') : `<div class="bos">${ic('chart-bar')}Son 7 günde yolculuk yok.</div>`}`;
-  });
+  }, sekme === true);
 }
-function paketAc() {
+function paketAc(sekme) {
+  if (sekme !== true && sekmeAcik()) return sekmeSec('paket');
   sayfa('paket', 'Paketim', () => {
     const c = D.cfg.paket, ok = paketVar();
     const fy = p => paketFiyati(p, D.dr);
@@ -466,7 +483,7 @@ function paketAc() {
       ${bekleyen ? `<p class="hint">${ic('clock')}<span>Ödemen bekleniyor. Ödeme sayfasını kapattıysan tekrar satın alabilirsin.</span></p>` : ''}
       <p class="note">Paket süresince yolculuklardan komisyon alınmaz, kazancın tamamı senin. Ödeme iyzico güvencesiyle kartla yapılır; makbuz e-postana gelir.</p>
       ${D.odemeler.length ? `<div class="lbl">Ödemelerin</div>${D.odemeler.map(o => `<div class="row statik"><span class="ic${o.durum === 'basarili' ? ' yes' : o.durum === 'basarisiz' ? ' red' : ''}">${ic(o.durum === 'basarili' ? 'check' : o.durum === 'basarisiz' ? 'x' : 'clock')}</span><span class="grow"><span class="t1">${esc(o.paketAd)}${o.yontem === 'davet' ? '' : ' paket'}</span><br><span class="t3">${tarihSaat(o.olusturma)} · ${{ basarili: 'Ödendi', basarisiz: 'Başarısız', bekliyor: 'Bekliyor', inceleme: 'İnceleniyor' }[o.durum] || o.durum}${o.yontem === 'hediye' ? ' · Hediye' : o.yontem === 'davet' ? ' · Davet ödülü' : ''}</span></span><span class="t1">${TL(o.fiyat)}</span></div>`).join('')}` : ''}`;
-  });
+  }, sekme === true);
 }
 function hesapAc() {
   sayfa('hesap', 'Hesap ve araç', () => {

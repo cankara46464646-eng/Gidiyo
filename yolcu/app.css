@@ -110,17 +110,6 @@ body[data-m=dark] .kmp{background:#00E05A}
 .yaklasan{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin-top:12px;padding:12px 12px 12px 14px;border-radius:18px;border:1.5px solid var(--line)}
 .yaklasan>i:first-child{font-size:24px;color:var(--accT)}
 .yaklasan>i:last-child{color:var(--mut)}
-/* alt sekmeler */
-.sekmeler{position:absolute;left:0;right:0;bottom:0;z-index:8;display:grid;grid-template-columns:repeat(3,1fr);background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
-.sekmeler[hidden]{display:none}
-.sekmeler button{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:54px;justify-content:center;color:var(--mut);font-size:12px;font-weight:700;border-radius:14px;position:relative}
-.sekmeler i{font-size:25px;transition:transform .15s}
-.sekmeler button.on{color:var(--ink)}
-.sekmeler button.on i{transform:translateY(-1px)}
-.sekmeler button.on::after{content:"";position:absolute;top:2px;width:22px;height:3px;border-radius:2px;background:var(--acc)}
-.sekme-sayfa{z-index:7;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
-.sekme-hd{min-height:44px;margin-bottom:10px}
-.sekme-hd .h{font-size:26px;letter-spacing:-.02em}
 /* yolculuklar */
 .filtre{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 12px;padding:0 16px}
 .filtre::-webkit-scrollbar{display:none}
