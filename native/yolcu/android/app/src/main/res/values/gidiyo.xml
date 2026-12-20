@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="gidiyo_yesil">#00E05A</color>
+    <string name="capacitor_background_geolocation_notification_channel_name">Konum paylaşımı</string>
+    <string name="capacitor_background_geolocation_notification_icon">drawable/ic_bildirim</string>
+    <string name="capacitor_background_geolocation_notification_color">#00E05A</string>
+</resources>

@@ -1,0 +1,46 @@
+# Sunucuyu ve siteyi Firebase'e yükler. Yalnızca elle başlatılır.
+name: Firebase yayını
+on:
+  workflow_dispatch:
+    inputs:
+      hedef:
+        description: Ne yüklensin
+        type: choice
+        options: [hepsi, site, sunucu, kurallar]
+        default: hepsi
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm ci
+        working-directory: functions
+      - run: npm test
+      - name: Ortam ayarları
+        run: |
+          cat > .env <<EOF
+          VITE_FB_API_KEY=${{ secrets.VITE_FB_API_KEY }}
+          VITE_FB_AUTH_DOMAIN=${{ secrets.VITE_FB_AUTH_DOMAIN }}
+          VITE_FB_PROJECT_ID=${{ secrets.VITE_FB_PROJECT_ID }}
+          VITE_FB_STORAGE_BUCKET=${{ secrets.VITE_FB_STORAGE_BUCKET }}
+          VITE_FB_SENDER_ID=${{ secrets.VITE_FB_SENDER_ID }}
+          VITE_FB_APP_ID=${{ secrets.VITE_FB_APP_ID }}
+          VITE_GMAPS_KEY=${{ secrets.VITE_GMAPS_KEY_WEB }}
+          VITE_WEB_URL=${{ secrets.VITE_WEB_URL }}
+          EOF
+      - run: npx vite build
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - name: Yükle
+        run: |
+          case "${{ inputs.hedef }}" in
+            site) ONLY="hosting" ;;
+            sunucu) ONLY="functions" ;;
+            kurallar) ONLY="firestore,storage" ;;
+            *) ONLY="hosting,functions,firestore,storage" ;;
+          esac
+          npx -y firebase-tools@latest deploy --only "$ONLY" --project "${{ secrets.VITE_FB_PROJECT_ID }}" --force --non-interactive

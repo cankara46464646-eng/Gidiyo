@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Gidiyo Sürücü</string>
+    <string name="title_activity_main">Gidiyo Sürücü</string>
+    <string name="package_name">com.gidiyo.surucu</string>
+    <string name="custom_url_scheme">com.gidiyo.surucu</string>
+</resources>

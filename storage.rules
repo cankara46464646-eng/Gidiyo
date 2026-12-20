@@ -1,0 +1,12 @@
+rules_version = '2';
+// Sürücü belgeleri: yalnızca sürücünün kendisi yükler; sürücü ve yönetici görür.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /belgeler/{uid}/{dosya} {
+      allow read: if request.auth != null && (request.auth.uid == uid || request.auth.token.admin == true);
+      allow write: if request.auth != null && request.auth.uid == uid
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*|application/pdf');
+    }
+  }
+}

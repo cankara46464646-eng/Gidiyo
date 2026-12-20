@@ -1,0 +1,78 @@
+rules_version = '2';
+// Gidiyo Firestore güvenlik kuralları.
+// Yolculuk, paket ve başvuru işlemleri yalnızca sunucu fonksiyonlarıyla yapılır; istemci bu belgelere yazamaz.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function girisli() { return request.auth != null; }
+    function yonetici() { return girisli() && request.auth.token.admin == true; }
+    function ben(uid) { return girisli() && request.auth.uid == uid; }
+    function surucuBelgesi() { return get(/databases/$(database)/documents/drivers/$(request.auth.uid)).data; }
+    function surucuVar() { return girisli() && exists(/databases/$(database)/documents/drivers/$(request.auth.uid)); }
+    function aktifSurucu() {
+      return surucuVar() && surucuBelgesi().durum == 'onayli' && surucuBelgesi().paketBitis > request.time.toMillis();
+    }
+    function sadece(alanlar) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(alanlar); }
+    function kisaMetin(alan, n) { return !(alan in request.resource.data) || (request.resource.data[alan] is string && request.resource.data[alan].size() <= n); }
+
+    match /config/{id} {
+      allow read: if true;
+      allow write: if yonetici();
+    }
+
+    match /users/{uid} {
+      allow read: if ben(uid) || yonetici();
+      allow update: if ben(uid) && sadece(['ad', 'soyad', 'eposta', 'fcm', 'yerler', 'telGizli', 'acilKisi', 'odemeTercih'])
+        && kisaMetin('ad', 40) && kisaMetin('soyad', 40) && kisaMetin('eposta', 80) && kisaMetin('fcm', 400)
+        && (!('yerler' in request.resource.data) || (request.resource.data.yerler is map && request.resource.data.yerler.keys().hasOnly(['ev', 'is'])))
+        && (!('telGizli' in request.resource.data) || request.resource.data.telGizli is bool)
+        && (!('odemeTercih' in request.resource.data) || request.resource.data.odemeTercih in ['nakit', 'iban'])
+        && (!('acilKisi' in request.resource.data) || request.resource.data.acilKisi == null
+            || (request.resource.data.acilKisi is map && request.resource.data.acilKisi.keys().hasOnly(['ad', 'tel'])
+                && request.resource.data.acilKisi.ad is string && request.resource.data.acilKisi.ad.size() <= 40
+                && request.resource.data.acilKisi.tel is string && request.resource.data.acilKisi.tel.matches('^5[0-9]{9}$')));
+    }
+
+    match /drivers/{uid} {
+      allow read: if ben(uid) || yonetici();
+      allow update: if ben(uid) && sadece(['fcm']) && kisaMetin('fcm', 400);
+    }
+
+    match /driverLocs/{uid} {
+      allow read: if girisli();
+      allow update: if ben(uid) && resource.data.online == true
+        && (aktifSurucu() || (surucuVar() && surucuBelgesi().aktifYolculuk != null))
+        && sadece(['lat', 'lng', 'geohash', 'yon', 'guncelleme'])
+        && request.resource.data.lat is number && request.resource.data.lng is number
+        && request.resource.data.geohash is string && request.resource.data.geohash.size() <= 12
+        && request.resource.data.guncelleme is number;
+    }
+
+    match /trips/{id} {
+      allow read: if girisli() && (
+        resource.data.yolcuId == request.auth.uid ||
+        resource.data.surucuId == request.auth.uid ||
+        yonetici() ||
+        (resource.data.durum == 'araniyor' && aktifSurucu())
+      );
+      allow write: if false;
+
+      match /gizli/{belge} {
+        allow read: if girisli() && get(/databases/$(database)/documents/trips/$(id)).data.yolcuId == request.auth.uid;
+        allow write: if false;
+      }
+      // yolculuk içi mesajlar: yalnızca o yolculuğun yolcusu ve sürücüsü okur, yazma sunucu fonksiyonuyla
+      match /mesajlar/{mesaj} {
+        allow read: if girisli() && (
+          get(/databases/$(database)/documents/trips/$(id)).data.yolcuId == request.auth.uid ||
+          get(/databases/$(database)/documents/trips/$(id)).data.surucuId == request.auth.uid ||
+          yonetici());
+        allow write: if false;
+      }
+    }
+
+    match /payments/{id} {
+      allow read: if girisli() && (resource.data.uid == request.auth.uid || yonetici());
+      allow write: if false;
+    }
+  }
+}

@@ -1,0 +1,99 @@
+# iPhone derlemesi. Yalnızca elle başlatılır (Actions > iPhone > Run workflow).
+# "TestFlight'a gönder" işaretlenmezse yalnızca .ipa dosyası üretilir, hiçbir yere yüklenmez.
+name: iPhone
+on:
+  workflow_dispatch:
+    inputs:
+      uygulama:
+        description: Hangi uygulama
+        type: choice
+        options: [yolcu, surucu]
+        default: yolcu
+      surum:
+        description: Sürüm (mağazada görünen, ör. 1.0.0)
+        default: 1.0.0
+      testflight:
+        description: TestFlight'a gönder
+        type: boolean
+        default: false
+jobs:
+  ios:
+    runs-on: macos-latest
+    env:
+      APP: ${{ inputs.uygulama }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: { xcode-version: latest-stable }
+      - run: npm ci
+      - name: Ortam ayarları
+        run: |
+          cat > .env <<EOF
+          VITE_FB_API_KEY=${{ secrets.VITE_FB_API_KEY }}
+          VITE_FB_AUTH_DOMAIN=${{ secrets.VITE_FB_AUTH_DOMAIN }}
+          VITE_FB_PROJECT_ID=${{ secrets.VITE_FB_PROJECT_ID }}
+          VITE_FB_STORAGE_BUCKET=${{ secrets.VITE_FB_STORAGE_BUCKET }}
+          VITE_FB_SENDER_ID=${{ secrets.VITE_FB_SENDER_ID }}
+          VITE_FB_APP_ID=${{ secrets.VITE_FB_APP_ID }}
+          VITE_GMAPS_KEY=${{ secrets.VITE_GMAPS_KEY }}
+          VITE_WEB_URL=${{ secrets.VITE_WEB_URL }}
+          EOF
+      - name: Uygulamayı derle ve telefon projesine aktar
+        run: |
+          npx vite build
+          npx cap sync ios
+          node scripts/native-ayarla.mjs "$APP"
+      - name: Firebase dosyası
+        env:
+          GSI_YOLCU: ${{ secrets.GOOGLE_SERVICE_INFO_YOLCU }}
+          GSI_SURUCU: ${{ secrets.GOOGLE_SERVICE_INFO_SURUCU }}
+        run: |
+          if [ "$APP" = surucu ]; then GSI="$GSI_SURUCU"; else GSI="$GSI_YOLCU"; fi
+          echo "$GSI" | base64 --decode > "native/$APP/ios/App/App/GoogleService-Info.plist"
+      - name: App Store Connect anahtarı
+        run: |
+          mkdir -p ~/private_keys
+          echo "${{ secrets.ASC_KEY_P8 }}" | base64 --decode > ~/private_keys/AuthKey_$ASC_KEY_ID.p8
+      - name: Arşivle
+        working-directory: native/${{ inputs.uygulama }}/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath ~/private_keys/AuthKey_$ASC_KEY_ID.p8 \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            MARKETING_VERSION="${{ inputs.surum }}" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            archive
+      - name: Paketle (TestFlight seçildiyse gönder)
+        run: |
+          cat > "$RUNNER_TEMP/export.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>method</key><string>app-store-connect</string>
+          <key>destination</key><string>${{ inputs.testflight && 'upload' || 'export' }}</string>
+          <key>teamID</key><string>$TEAM_ID</string>
+          <key>signingStyle</key><string>automatic</string>
+          <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportPath "$RUNNER_TEMP/cikti" -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath ~/private_keys/AuthKey_$ASC_KEY_ID.p8 \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+      - name: Özet
+        run: |
+          echo "### $APP · sürüm ${{ inputs.surum }} · derleme numarası ${{ github.run_number }}" >> $GITHUB_STEP_SUMMARY
+          echo "${{ inputs.testflight && 'TestFlight’a gönderildi. App Store Connect işlemesi birkaç dakika sürer.' || 'Yalnızca paket üretildi, hiçbir yere gönderilmedi.' }}" >> $GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.testflight }}
+        with:
+          name: gidiyo-${{ inputs.uygulama }}-ios-${{ github.run_number }}
+          path: ${{ runner.temp }}/cikti

@@ -1,0 +1,66 @@
+# Android derlemesi (Google Play için .aab). Yalnızca elle başlatılır; dosyayı üretir, hiçbir yere yüklemez.
+name: Android
+on:
+  workflow_dispatch:
+    inputs:
+      uygulama:
+        description: Hangi uygulama
+        type: choice
+        options: [yolcu, surucu]
+        default: yolcu
+      surum:
+        description: Sürüm (mağazada görünen, ör. 1.0.0)
+        default: 1.0.0
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    env:
+      APP: ${{ inputs.uygulama }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - name: Ortam ayarları
+        run: |
+          cat > .env <<EOF
+          VITE_FB_API_KEY=${{ secrets.VITE_FB_API_KEY }}
+          VITE_FB_AUTH_DOMAIN=${{ secrets.VITE_FB_AUTH_DOMAIN }}
+          VITE_FB_PROJECT_ID=${{ secrets.VITE_FB_PROJECT_ID }}
+          VITE_FB_STORAGE_BUCKET=${{ secrets.VITE_FB_STORAGE_BUCKET }}
+          VITE_FB_SENDER_ID=${{ secrets.VITE_FB_SENDER_ID }}
+          VITE_FB_APP_ID=${{ secrets.VITE_FB_APP_ID }}
+          VITE_GMAPS_KEY=${{ secrets.VITE_GMAPS_KEY }}
+          VITE_WEB_URL=${{ secrets.VITE_WEB_URL }}
+          EOF
+      - name: Uygulamayı derle ve telefon projesine aktar
+        run: |
+          npx vite build
+          npx cap sync android
+          node scripts/native-ayarla.mjs "$APP"
+      - name: Firebase dosyası ve imza anahtarı
+        env:
+          GS_YOLCU: ${{ secrets.GOOGLE_SERVICES_JSON_YOLCU }}
+          GS_SURUCU: ${{ secrets.GOOGLE_SERVICES_JSON_SURUCU }}
+        run: |
+          if [ "$APP" = surucu ]; then GS="$GS_SURUCU"; else GS="$GS_YOLCU"; fi
+          echo "$GS" | base64 --decode > "native/$APP/android/app/google-services.json"
+          echo "${{ secrets.ANDROID_KEYSTORE }}" | base64 --decode > "$RUNNER_TEMP/gidiyo.keystore"
+      - name: Paketle
+        working-directory: native/${{ inputs.uygulama }}/android
+        env:
+          GIDIYO_KEYSTORE: ${{ runner.temp }}/gidiyo.keystore
+          GIDIYO_KEYSTORE_SIFRE: ${{ secrets.ANDROID_KEYSTORE_SIFRE }}
+          GIDIYO_ANAHTAR: ${{ secrets.ANDROID_ANAHTAR }}
+          GIDIYO_ANAHTAR_SIFRE: ${{ secrets.ANDROID_ANAHTAR_SIFRE }}
+        run: |
+          chmod +x gradlew
+          ./gradlew bundleRelease -PsurumKodu=${{ github.run_number }} -Psurum=${{ inputs.surum }}
+      - name: Özet
+        run: echo "### $APP · sürüm ${{ inputs.surum }} · sürüm kodu ${{ github.run_number }}" >> $GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gidiyo-${{ inputs.uygulama }}-android-${{ github.run_number }}
+          path: native/${{ inputs.uygulama }}/android/app/build/outputs/bundle/release/*.aab

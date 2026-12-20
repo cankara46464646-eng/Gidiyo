@@ -1,0 +1,44 @@
+{
+  "name": "gidiyo",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "npm --prefix functions test",
+    "build:yolcu": "APP=yolcu vite build",
+    "build:surucu": "APP=surucu vite build",
+    "native:yolcu": "APP=yolcu vite build && APP=yolcu cap sync && node scripts/native-ayarla.mjs yolcu",
+    "native:surucu": "APP=surucu vite build && APP=surucu cap sync && node scripts/native-ayarla.mjs surucu",
+    "ikonlar": "capacitor-assets generate --assetPath resources/yolcu --iosProject native/yolcu/ios/App --androidProject native/yolcu/android --ios --android && capacitor-assets generate --assetPath resources/surucu --iosProject native/surucu/ios/App --androidProject native/surucu/android --ios --android",
+    "deploy": "vite build && firebase deploy"
+  },
+  "dependencies": {
+    "@capacitor-community/background-geolocation": "^2.0.0",
+    "@capacitor-community/keep-awake": "^9.0.0",
+    "@capacitor-firebase/messaging": "^9.0.0",
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/app-launcher": "^9.0.2",
+    "@capacitor/browser": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/geolocation": "^9.0.0",
+    "@capacitor/ios": "^9.2.0",
+    "@fontsource/plus-jakarta-sans": "^5.1.0",
+    "@tabler/icons-webfont": "^3.19.0",
+    "firebase": "^13.5.1",
+    "geofire-common": "^6.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.2.0",
+    "plist": "^5.2.2",
+    "vite": "^5.4.11",
+    "xcode": "^4.0.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

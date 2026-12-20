@@ -1,0 +1,25 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.ornek
+*.log
+.DS_Store
+# gizli dosyalar: derlemede GitHub gizli ayarlarından yazılır
+native/*/ios/App/App/GoogleService-Info.plist
+native/*/android/app/google-services.json
+*.keystore
+*.jks
+*.p8
+service-account*.json
+functions/.secret.local
+functions/.env.*
+.firebase/
+
+# derleme çıktıları
+native/*/android/app/build/
+native/*/android/build/
+native/*/android/.gradle/
+native/*/ios/App/Pods/
+native/*/ios/App/build/
+native/*/ios/DerivedData/

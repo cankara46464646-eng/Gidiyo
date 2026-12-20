@@ -1,0 +1,39 @@
+html,body{height:100%;overflow:hidden}
+.dn{height:100dvh;display:flex;flex-direction:column;background:var(--page)}
+.dn-ust{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;flex-wrap:wrap}
+.dn-marka{display:flex;align-items:center;gap:8px;font-weight:800;font-size:18px}
+.dn-marka small{font-size:13px;font-weight:700;color:var(--warnT);background:var(--warnBg);padding:2px 8px;border-radius:999px;margin-left:4px}
+.dn-sekme{margin:0;flex:1;max-width:420px}
+.dn-alan{flex:1;position:relative;min-height:0}
+.dn-cerceve{position:absolute;inset:0;display:none}
+.dn-cerceve.on{display:block}
+.dn-cerceve iframe{width:100%;height:100%;border:0;display:block;background:var(--map)}
+.dn-etiket{display:none}
+@media(min-width:1180px){
+  .dn-sekme{display:none}
+  .dn-alan{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:0 16px 16px}
+  .dn-cerceve{position:relative;display:flex;flex-direction:column;min-height:0}
+  .dn-etiket{display:block;font-weight:800;font-size:14px;color:var(--sub);padding:0 4px 6px}
+  .dn-cerceve iframe{flex:1;border-radius:28px;border:8px solid var(--ink);max-width:430px;margin:0 auto;width:100%}
+  .dn-cerceve[data-c=yonetim] iframe{max-width:none}
+}
+@media(max-width:520px){.dn-marka span:last-child{display:none}.dn-sekme button{font-size:13px}}
+/* telefonda üst çubuk gizli; seçici "Deneme modu" rozetinden açılır */
+@media(max-width:1179px){.dn-ust{display:none}}
+.dn-secici{position:fixed;inset:0;z-index:100}
+.dn-perde{position:absolute;inset:0;background:var(--scrim);opacity:0;transition:opacity .2s}
+.dn-kart{position:absolute;left:0;right:0;bottom:0;max-width:520px;margin:0 auto;background:var(--sheet);border-radius:24px 24px 0 0;padding:8px 16px calc(16px + env(safe-area-inset-bottom));transform:translateY(100%);transition:transform .22s ease;box-shadow:0 -10px 40px var(--shadow)}
+.dn-secici.acik .dn-perde{opacity:1}
+.dn-secici.acik .dn-kart{transform:none}
+.dn-tutamak{width:40px;height:5px;border-radius:3px;background:var(--line);margin:4px auto 14px}
+.dn-b{font-size:20px;font-weight:800;margin:0 4px 12px}
+.dn-s{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:12px 14px;border-radius:16px;background:var(--card);border:2px solid transparent;margin-bottom:8px;min-height:64px}
+.dn-s>i{width:42px;height:42px;border-radius:50%;background:var(--card2);color:var(--accT);display:grid;place-items:center;font-size:22px;flex:none}
+.dn-s b{display:block;font-size:16px}
+.dn-s small{display:block;font-size:13px;color:var(--sub);margin-top:2px}
+.dn-s.on{border-color:var(--selB);background:var(--sheet)}
+.dn-tik{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);flex:none;position:relative}
+.dn-s.on .dn-tik{border-color:var(--acc);background:var(--acc)}
+.dn-s.on .dn-tik::after{content:"";position:absolute;inset:5px;border-radius:50%;background:#fff}
+.dn-not{font-size:13px;color:var(--sub);text-align:center;margin:6px 8px 0}
+@media (prefers-reduced-motion:reduce){.dn-perde,.dn-kart{transition:none}}
